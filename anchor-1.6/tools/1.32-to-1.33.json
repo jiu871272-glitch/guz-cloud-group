@@ -1,0 +1,22 @@
+{
+  "type": "script",
+  "name": "蛊界1.32→1.33 一次性升级助手",
+  "enabled": false,
+  "id": "99c3f64b-9136-4fd6-8f4d-e290d96bc133",
+  "info": "仅在打开正式蛊界1.32的正常聊天后，用按钮安装已签名1.33。不会操作其他卡，不会自动运行。冲突即停止。安装并刷新后可删除此脚本。",
+  "content": "async function gz132Bridge(W,ask,notify){\n const P=W.GZ16CloudProtocol,H=W.GZ16CloudHost,c=W.SillyTavern?.getContext?.();\n if(!P||!H||!c||typeof c.isGenerating!=='function'||c.isGenerating())throw Error('请先打开蛊界1.32的正常聊天，等待生成结束后再试。');\n const card=c.characters?.[c.characterId],v=card?.data?.character_version;\n if(v!=='1.32'||!P.identity(card))throw Error('该补丁只用于已安装的蛊界1.32。其他版本请使用卡内云更。')\n const root='https://raw.githubusercontent.com/jiu871272-glitch/guz-cloud-group/main/anchor-1.6/';\n const key={\"kty\":\"EC\",\"x\":\"mtbmWuT2NPDYhXXlMrZmPj27iOmXBmGlKjhhmV_yXQU\",\"y\":\"JtkCT1lIJWS-dUWl942JLBZuPpVLo_03pqgO7ispAh0\",\"crv\":\"P-256\"};\n const get=async(path,limit)=>{const r=await W.fetch(root+path+'?gz132bridge='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(90000),credentials:'omit'});if(!r.ok)throw Error('读取官方更新失败（'+r.status+'），没有改动卡。');const b=new Uint8Array(await r.arrayBuffer());if(b.length>limit)throw Error('发布文件大小不符，未改动');return b};\n const raw=await get('latest.json',1024*1024),signed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)),m=await P.verifyManifest(signed,key),steps=P.plan(m,'1.32','1.33');\n if(steps.length!==1||steps[0].from!=='1.32'||steps[0].to!=='1.33')throw Error('官方1.33签名更新链尚未就绪。');\n const bytes=await get(steps[0].path,steps[0].bytes);if(bytes.length!==steps[0].bytes)throw Error('补丁下载不完整，未改动');await P.verifyPatch(m,bytes,'1.32');\n const proof={signed,target:'1.33',bytes:[bytes]},preview=await H.preview(proof);\n if(preview.conflicts.length)throw Error('发现本地自改与官方更新冲突，本次未写入。请先手动导出、合并后再更新。');\n if(!await ask('已核验蛊界1.33正式签名。只更新当前卡与绑定世界书，保留聊天、变量和开局配置，不会自动创建备份。确认更新？'))return {canceled:true};\n const result=await H.apply(preview,proof,false);if(result.version!=='1.33')throw Error('升级结果版本不符，请不要继续玩，刷新并检查。');\n notify('1.33已安装，请手动刷新酒馆。随后可移除一次性升级助手。');return {version:result.version};\n}\n\nlet gz132BridgeBusy=false;\neventOn(getButtonEvent('安装官方1.33热修'),async()=>{\n if(gz132BridgeBusy)return;gz132BridgeBusy=true;\n const W=window.parent||window;\n try{await gz132Bridge(W,async text=>W.confirm(text),text=>W.alert(text))}\n catch(e){W.alert('蛊界 1.33 升级：'+String(e?.message||e).slice(0,250))}\n finally{gz132BridgeBusy=false}\n});\n",
+  "button": {
+    "enabled": true,
+    "buttons": [
+      {
+        "name": "安装官方1.33热修",
+        "visible": true
+      }
+    ]
+  },
+  "data": {},
+  "export_with": {
+    "data": false,
+    "button": true
+  }
+}
